@@ -1,0 +1,55 @@
+{
+  "info": {
+    "name": "EduSphere (Orion LMS) API Collection",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "End-to-end API requests for EduSphere authentication, catalog, progression, assessments, grading, certificates, and admin incident recovery."
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000/api/v1" },
+    { "key": "accessToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth - Login",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"meera.nair@orionlms.org\",\n  \"password\": \"LearnerStudy#2026!\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Courses - List Catalog",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/courses"
+      }
+    },
+    {
+      "name": "Courses - Get Hierarchy",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/courses/distributed-systems-postgresql"
+      }
+    },
+    {
+      "name": "Certificates - Public Verify",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/certificates/verify/EDU-2026-ORION01"
+      }
+    },
+    {
+      "name": "Analytics - Cohort Overview",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/analytics/overview"
+      }
+    }
+  ]
+}

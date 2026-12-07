@@ -1,0 +1,228 @@
+openapi: 3.0.3
+info:
+  title: EduSphere (Orion LMS) API
+  version: 1.0.0
+  description: |
+    REST API for course hierarchy, enrollment, sequential lesson delivery,
+    versioned assessments, assignment submissions, rubric grading, certificates,
+    notifications, cohort analytics, and operational incident recovery.
+servers:
+  - url: http://localhost:4000/api/v1
+    description: Local Express API
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ErrorEnvelope:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
+        requestId: { type: string }
+paths:
+  /auth/register:
+    post:
+      summary: Register a learner account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, fullName]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+                fullName: { type: string }
+                department: { type: string }
+      responses:
+        "201": { description: Registered learner + JWT access/refresh tokens }
+        "409": { description: Email already registered }
+  /auth/login:
+    post:
+      summary: Authenticate with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        "200": { description: User profile + JWT access/refresh tokens }
+        "401": { description: Invalid credentials or inactive account }
+  /courses:
+    get:
+      summary: List paginated courses with search, category, and level filters
+      parameters:
+        - in: query
+          name: search
+          schema: { type: string }
+        - in: query
+          name: category
+          schema: { type: string }
+        - in: query
+          name: level
+          schema: { type: string, enum: [Beginner, Intermediate, Advanced] }
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+      responses:
+        "200": { description: Paginated courses list }
+    post:
+      summary: Create a course draft (course_author or admin)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "201": { description: Draft course created with initial revision }
+  /courses/{slugOrId}:
+    get:
+      summary: Fetch course hierarchy, prerequisites, assessments, assignments, and learner unlock status
+      parameters:
+        - in: path
+          name: slugOrId
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Course hierarchy }
+  /courses/{id}/enroll:
+    post:
+      summary: Enroll in free course or initiate payment sandbox session for paid course
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "201": { description: Free enrollment activated }
+        "202": { description: Payment sandbox session created }
+        "403": { description: Prerequisite course not completed }
+  /payments/webhook:
+    post:
+      summary: Payment sandbox webhook (HMAC-SHA256 verified, idempotent)
+      parameters:
+        - in: header
+          name: X-Orion-Signature
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Payment processed idempotently }
+        "401": { description: Invalid webhook signature }
+  /lessons/{lessonId}/play:
+    get:
+      summary: Server-gated lesson player & short-lived signed video playback URL
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: lessonId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Lesson content & signed video stream URL }
+        "403": { description: Locked by sequential unlock or missing enrollment }
+  /lessons/{lessonId}/complete:
+    post:
+      summary: Atomically mark lesson completed and recalculate progress percentage
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: lessonId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Updated progress percentage }
+  /assessments/{id}/attempts:
+    post:
+      summary: Start an assessment attempt (transactional lock enforces attempt_limit)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "201": { description: Attempt started }
+        "403": { description: Prerequisite lessons incomplete or deadline passed }
+        "409": { description: Maximum attempt limit reached }
+  /attempts/{attemptId}/submit:
+    post:
+      summary: Submit answers for deterministic MCQ grading via FastAPI
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: attemptId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Graded score, pass/fail outcome, and breakdown }
+  /assignments/{id}/submit:
+    post:
+      summary: Submit assignment text and optional file attachment (idempotent)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "201": { description: Submission stored }
+  /submissions/{submissionId}/grade:
+    post:
+      summary: Grade submission using rubric criteria via FastAPI aggregator (assessor/instructor/admin)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: submissionId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Rubric grade recorded and learner notified }
+  /courses/{id}/certificate:
+    post:
+      summary: Issue certificate after server-side eligibility verification
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "201": { description: Certificate issued }
+        "403": { description: Eligibility requirements unmet }
+  /certificates/verify/{code}:
+    get:
+      summary: Public certificate authenticity verification
+      parameters:
+        - in: path
+          name: code
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Certificate metadata and validity status }
+        "404": { description: Certificate code not found }
+  /analytics/overview:
+    get:
+      summary: Cohort completion and deterministic at-risk learner indicators via FastAPI
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Analytics payload }
+  /admin/incidents/reconcile-progress/{enrollmentId}:
+    post:
+      summary: Reconcile desynchronized enrollment progress_pct from lesson_progress
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: enrollmentId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Progress reconciled atomically }

@@ -1,0 +1,117 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: edusphere
+      POSTGRES_USER: edusphere
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-edusphere_local_dev}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U edusphere -d edusphere"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  analytics:
+    build:
+      context: ./services/analytics
+    restart: unless-stopped
+    environment:
+      ANALYTICS_API_KEY: ${ANALYTICS_API_KEY:-edusphere-internal-service-key}
+    ports:
+      - "8000:8000"
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      analytics:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      API_PORT: 4000
+      DATABASE_URL: postgresql://edusphere:${POSTGRES_PASSWORD:-edusphere_local_dev}@postgres:5432/edusphere
+      REDIS_URL: redis://redis:6379
+      ANALYTICS_SERVICE_URL: http://analytics:8000
+      ANALYTICS_API_KEY: ${ANALYTICS_API_KEY:-edusphere-internal-service-key}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-edusphere-compose-access-secret-key-32ch}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-edusphere-compose-refresh-secret-key-32ch}
+      VIDEO_SIGNING_SECRET: ${VIDEO_SIGNING_SECRET:-edusphere-compose-video-secret-32ch}
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:-edusphere-compose-webhook-secret-32ch}
+    ports:
+      - "4000:4000"
+    volumes:
+      - storage_data:/app/apps/api/storage
+    networks:
+      - internal
+      - public
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    command: ["node", "dist/jobs/workerRunner.js"]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://edusphere:${POSTGRES_PASSWORD:-edusphere_local_dev}@postgres:5432/edusphere
+      REDIS_URL: redis://redis:6379
+    networks:
+      - internal
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000/api/v1}
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "3000:3000"
+    networks:
+      - public
+
+volumes:
+  pgdata:
+  storage_data:
+
+networks:
+  internal:
+    internal: true
+  public:
