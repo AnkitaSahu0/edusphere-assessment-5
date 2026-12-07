@@ -1,0 +1,23 @@
+{
+  "name": "edusphere-lms",
+  "version": "1.0.0",
+  "private": true,
+  "description": "EduSphere — Learning Management, Course Authoring & Assessment Platform (Orion LMS)",
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev:api": "npm --workspace=apps/api run dev",
+    "dev:web": "npm --workspace=apps/web run dev",
+    "dev:analytics": "python -m uvicorn app.main:app --app-dir services/analytics --host 127.0.0.1 --port 8000 --reload",
+    "db:migrate": "npm --workspace=apps/api run db:migrate",
+    "db:seed": "npm --workspace=apps/api run db:seed",
+    "build": "npm --workspace=apps/api run build && npm --workspace=apps/web run build",
+    "test:api": "npm --workspace=apps/api test",
+    "test:web": "npm --workspace=apps/web test",
+    "test:analytics": "python -m pytest services/analytics/tests -v",
+    "test": "npm run test:api && npm run test:web && npm run test:analytics",
+    "lint": "npm --workspace=apps/api run lint && npm --workspace=apps/web run lint"
+  }
+}
