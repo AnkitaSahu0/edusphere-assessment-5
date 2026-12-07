@@ -5,6 +5,8 @@ import express from "express";
 import helmet from "helmet";
 import { config } from "./config/env.js";
 import { getDb } from "./db/client.js";
+import { runMigrations } from "./db/migrate.js";
+import { seedIfEmpty } from "./db/seed.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { requestContext } from "./middleware/requestContext.js";
 import { adminRouter } from "./modules/admin/adminRoutes.js";
@@ -129,4 +131,28 @@ export function createApp() {
 
   app.use(errorHandler);
   return app;
+}
+
+let singletonApp: express.Express | null = null;
+let serverlessInitPromise: Promise<void> | null = null;
+
+function ensureServerlessInitialized(): Promise<void> {
+  if (!serverlessInitPromise) {
+    serverlessInitPromise = (async () => {
+      await runMigrations();
+      await seedIfEmpty();
+    })();
+  }
+  return serverlessInitPromise;
+}
+
+export default async function vercelExpressHandler(
+  req: express.Request,
+  res: express.Response
+) {
+  await ensureServerlessInitialized();
+  if (!singletonApp) {
+    singletonApp = createApp();
+  }
+  return singletonApp(req, res);
 }
