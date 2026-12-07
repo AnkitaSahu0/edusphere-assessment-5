@@ -1,11 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
 import { config } from "../config/env.js";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export interface QueryResultRow {
   [key: string]: unknown;

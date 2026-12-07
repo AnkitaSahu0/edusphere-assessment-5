@@ -1,10 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { config } from "../../config/env.js";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 function getStorageRoot(): string {
   const root = path.isAbsolute(config.storageLocalDir)

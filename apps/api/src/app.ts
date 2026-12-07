@@ -1,6 +1,5 @@
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import cors from "cors";
 import express from "express";
 import helmet from "helmet";
@@ -19,8 +18,6 @@ import { enrollmentRouter } from "./modules/enrollments/enrollmentRoutes.js";
 import { mediaRouter } from "./modules/media/mediaRoutes.js";
 import { notificationRouter } from "./modules/notifications/notificationRoutes.js";
 import { metrics } from "./utils/logger.js";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export function createApp() {
   const app = express();
